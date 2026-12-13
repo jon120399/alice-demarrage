@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remettre Al1ce debout</title>
+<style>
+  :root{
+    --fond:#0f1115; --carte:#171a21; --bord:#262b35;
+    --texte:#e8ecf3; --doux:#9aa4b5; --accent:#4ea8a0;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; padding:32px 20px;
+    background:var(--fond); color:var(--texte);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif;
+    display:flex; justify-content:center; align-items:flex-start;
+  }
+  main{width:100%; max-width:660px}
+  h1{font-size:22px; margin:0 0 4px; letter-spacing:-.02em}
+  .sous{color:var(--doux); margin:0 0 28px; font-size:14px}
+  .etape{background:var(--carte); border:1px solid var(--bord); border-radius:12px; padding:18px 20px; margin-bottom:14px}
+  .num{color:var(--accent); font-weight:600; font-size:13px; letter-spacing:.04em; text-transform:uppercase}
+  .etape p{margin:6px 0 0}
+  code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px}
+  pre{
+    background:#0b0d11; border:1px solid var(--bord); border-radius:8px;
+    padding:12px 14px; overflow-x:auto; white-space:pre-wrap; word-break:break-all;
+    margin:12px 0 0;
+  }
+  button{
+    margin-top:12px; width:100%; cursor:pointer;
+    background:var(--accent); color:#08120f; border:0; border-radius:8px;
+    padding:12px; font-size:14px; font-weight:600;
+  }
+  button:active{transform:translateY(1px)}
+  .note{color:var(--doux); font-size:13px; margin-top:10px}
+  ul{margin:10px 0 0; padding-left:18px; color:var(--doux)}
+  li{margin:3px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Remettre Al1ce debout</h1>
+  <p class="sous">Machine neuve, session ouverte. Trois étapes, aucune ligne à retaper.</p>
+
+  <div class="etape">
+    <div class="num">1 — copier</div>
+    <p>Le script de restauration (aucun secret dedans).</p>
+    <pre id="cmd">curl -fsSL https://raw.githubusercontent.com/jon120399/alice-demarrage/main/installer-alice.sh -o /tmp/alice.sh && bash /tmp/alice.sh</pre>
+    <button id="copier">Copier la commande</button>
+    <div class="note" id="retour">Colle-la dans un terminal, puis valide le code GitHub depuis ton téléphone.</div>
+  </div>
+
+  <div class="etape">
+    <div class="num">2 — laisser faire</div>
+    <p>Hermes s'installe, la sauvegarde privée est récupérée, l'identité est restaurée
+    et chaque fichier est vérifié par empreinte. Le script doit afficher
+    <code>N/N fichiers identiques</code>.</p>
+  </div>
+
+  <div class="etape">
+    <div class="num">3 — les secrets</div>
+    <p>Ils ne sont jamais sauvegardés. Il reste, dans l'ordre :</p>
+    <ul>
+      <li>connexion du modèle&nbsp;: <code>hermes portal login</code></li>
+      <li>mot de passe du tableau de bord</li>
+      <li>jetons dans le coffre&nbsp;: <code>hermes vault add</code></li>
+      <li>fichiers Google, puis les canaux de messagerie</li>
+    </ul>
+  </div>
+
+  <p class="note">Pas de réseau ? Sur une clé USB : <code>bash installer-alice.sh --bundle alice-sauvegarde.bundle</code></p>
+</main>
+<script>
+  const bouton = document.getElementById('copier');
+  const cmd = document.getElementById('cmd').textContent;
+  const retour = document.getElementById('retour');
+  bouton.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(cmd);
+      bouton.textContent = 'Copié';
+      retour.textContent = 'Colle-la dans un terminal (Ctrl+Maj+V).';
+    } catch (e) {
+      const r = document.createRange();
+      r.selectNodeContents(document.getElementById('cmd'));
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      retour.textContent = 'Sélectionné : Ctrl+C pour copier.';
+    }
+    setTimeout(() => { bouton.textContent = 'Copier la commande'; }, 2500);
+  });
+</script>
+</body>
+</html>
