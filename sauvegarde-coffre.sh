@@ -21,7 +21,7 @@
 set -uo pipefail
 
 RACINE="${HERMES_HOME:-/opt/data}"
-REPO="jon120399/alice-coffre"
+REPO="${COFFRE_REPO:-jon120399/alice-coffre}"
 TRAVAIL_DEPOT="/opt/data/sauvegardes/alice-coffre"
 SORTIE_LOCALE="/opt/data/sauvegardes/coffre"
 POUSSER=1
