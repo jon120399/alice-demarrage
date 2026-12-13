@@ -25,12 +25,25 @@ Sans accès GitHub (clé USB, sauvegarde hors ligne) :
 bash installer-alice.sh --bundle /media/usb/alice-sauvegarde.bundle
 ```
 
+Avec la boîte à clés chiffrée (clés d'API, jetons, coffre, session WhatsApp) :
+
+```bash
+bash installer-alice.sh --coffre alice-coffre-2026-12-13.tar.gz.gpg
+```
+
 Autres options : `--depot <clone existant>`, `--cible <dossier>`, `--test`
 (répétition à blanc, sans sudo), `--force` (écrase une identité existante).
 
-## Ce qui reste forcément manuel
+## La boîte à clés
 
-Rien de tout cela n'est sauvegardé, volontairement — ce sont des secrets :
+`sauvegarde-coffre.sh` range les secrets dans une archive chiffrée (GPG AES-256)
+poussée dans un dépôt privé. La phrase de passe est tapée à la main, jamais
+écrite, jamais affichée. Sans elle, le fichier est illisible — y compris pour
+Al1ce. Elle doit vivre hors de la machine.
+
+## Ce qui reste forcément manuel sans la boîte à clés
+
+Rien de tout cela n'est sauvegardé dans la sauvegarde d'identité :
 
 1. connexion du modèle : `hermes portal login` ;
 2. valeurs masquées de la configuration (tableau de bord) ;

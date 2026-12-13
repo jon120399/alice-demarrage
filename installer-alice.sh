@@ -14,6 +14,7 @@
 #   bash installer-alice.sh --bundle alice.bundle
 #   bash installer-alice.sh --depot /chemin/clone
 #   bash installer-alice.sh --cible /chemin/data
+#   bash installer-alice.sh --coffre alice-coffre.tar.gz.gpg   # + les secrets chiffrés
 #   bash installer-alice.sh --test               # bac à sable, sans sudo, cible scratch
 #   bash installer-alice.sh --force              # n'écarte pas l'ancien dossier d'identité
 #
@@ -35,6 +36,7 @@ while [ $# -gt 0 ]; do
     --bundle) MODE="bundle";  BUNDLE="${2:-}"; shift 2 ;;
     --depot)  MODE="dossier"; DEPOT_LOCAL="${2:-}"; shift 2 ;;
     --cible)  CIBLE="${2:-}"; CIBLE_FORCEE=1; shift 2 ;;
+    --coffre) COFFRE="${2:-}"; shift 2 ;;
     --test)   TEST=1; shift ;;
     --force)  FORCE=1; shift ;;
     -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
@@ -255,7 +257,59 @@ else
 fi
 
 # =============================================================================
-etape "5. Test de démarrage"
+if [ -n "${COFFRE:-}" ]; then
+  etape "5. Boîte à clés (secrets chiffrés)"
+
+  besoin gpg || mourir "gpg absent (sudo apt install -y gnupg)"
+  TEMP_COFFRE="$(mktemp -d /tmp/coffre-restauration.XXXXXX)"
+  FICHIER_COFFRE="$COFFRE"
+  case "$COFFRE" in
+    http*) FICHIER_COFFRE="$TEMP_COFFRE/coffre.gpg"
+           curl -fsSL "$COFFRE" -o "$FICHIER_COFFRE" || mourir "téléchargement du coffre impossible" ;;
+  esac
+  [ -f "$FICHIER_COFFRE" ] || mourir "coffre introuvable : $COFFRE"
+  info "coffre : $(basename "$FICHIER_COFFRE") ($(du -h "$FICHIER_COFFRE" | cut -f1))"
+
+  [ -t 0 ] || mourir "la phrase de passe du coffre exige un vrai terminal (ne pas avaler le script par un tube)"
+  read -rsp "   Phrase de passe du coffre : " PHRASE_COFFRE; echo
+  [ -n "$PHRASE_COFFRE" ] || mourir "phrase vide"
+
+  exec 3<<<"$PHRASE_COFFRE"
+  gpg --batch --yes --passphrase-fd 3 --decrypt \
+      --output "$TEMP_COFFRE/coffre.tar.gz" "$FICHIER_COFFRE" 2>"$TEMP_COFFRE/gpg.err" \
+    || { unset PHRASE_COFFRE; cat "$TEMP_COFFRE/gpg.err" >&2; mourir "déchiffrement refusé (mauvaise phrase de passe ou fichier abîmé)"; }
+  exec 3<&-
+  unset PHRASE_COFFRE
+  ok "coffre déchiffré"
+
+  if [ -w "$CIBLE" ]; then
+    tar -xzf "$TEMP_COFFRE/coffre.tar.gz" -C "$CIBLE" || mourir "extraction du coffre impossible"
+  else
+    sudo tar -xzf "$TEMP_COFFRE/coffre.tar.gz" -C "$CIBLE" || mourir "extraction du coffre impossible"
+  fi
+  # les secrets restent privés, quoi qu'il y ait dans l'archive
+  for rel in ".env" "auth.json" "google_token.json" "google_client_secret.json" "photon-sidecar.json" "vault/vault.json.enc" "vault/vault.key"; do
+    [ -e "$CIBLE/$rel" ] || continue
+    if [ -w "$CIBLE" ]; then chmod 600 "$CIBLE/$rel"; else sudo chmod 600 "$CIBLE/$rel"; fi
+  done
+  for p in "$CIBLE"/profiles/*/; do
+    for f in ".env" "auth.json" "google_token.json" "google_client_secret.json"; do
+      [ -e "$p$f" ] || continue
+      if [ -w "$CIBLE" ]; then chmod 600 "$p$f"; else sudo chmod 600 "$p$f"; fi
+    done
+  done
+  n_profils=$(find "$CIBLE/profiles" -maxdepth 2 -name ".env" 2>/dev/null | wc -l)
+  [ -f "$CIBLE/.env" ] || attention ".env racine absent du coffre"
+  ok "clés en place : .env, auth.json, coffre Hermes${n_profils:+, $n_profils profil(s)}"
+
+  shred -u "$TEMP_COFFRE/coffre.tar.gz" 2>/dev/null || rm -f "$TEMP_COFFRE/coffre.tar.gz"
+  rm -rf "$TEMP_COFFRE"
+else
+  attention "pas de --coffre : les clés (modèle, Google, Home Assistant, coffre) resteront à remettre à la main"
+fi
+
+# =============================================================================
+etape "6. Test de démarrage"
 
 if besoin hermes && [ "$TEST" = 0 ]; then
   # doctor peut rester accroché en l'absence de passerelle : on plafonne.
@@ -269,18 +323,28 @@ else
 fi
 
 # =============================================================================
-etape "6. Ce qu'il reste à faire à la main"
-cat <<EOF
+etape "7. Ce qu'il reste à faire à la main"
+if [ -n "${COFFRE:-}" ]; then
+  cat <<EOF
+   Les clés sont revenues avec le coffre. Il reste :
+   1. Valeurs masquées de la config (tableau de bord) :
+        hermes config set dashboard.basic_auth.password 'ton-mot-de-passe'
+        hermes config set dashboard.basic_auth.secret "\$(openssl rand -hex 32)"
+   2. Démarrer :                   HERMES_HOME=$CIBLE hermes
+   3. Passerelle et tâches planifiées :  hermes gateway status
+EOF
+else
+  cat <<EOF
    1. Connexion du modèle :        hermes portal login
    2. Valeurs masquées de la config (tableau de bord) :
         hermes config set dashboard.basic_auth.password 'ton-mot-de-passe'
         hermes config set dashboard.basic_auth.secret "\$(openssl rand -hex 32)"
    3. Jetons à remettre dans le coffre :   hermes vault add
-        - GitHub jon120399, Google (donna / airbus), Home Assistant, Photon, Telegram
-   4. Fichiers de compte Google : google_token.json (+ profiles/donna, profiles/airbus)
+   4. Fichiers de compte Google : google_token.json (+ profils)
    5. Démarrer :                   HERMES_HOME=$CIBLE hermes
-   6. Rebrancher les tâches planifiées et la passerelle :  hermes gateway status
+   6. Passerelle et tâches planifiées :  hermes gateway status
 EOF
+fi
 
 etape "Terminé"
 info "sauvegarde utilisée : $DERNIER"
